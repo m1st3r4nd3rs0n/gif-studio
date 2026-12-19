@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>GIF Studio</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="topbar">
+  <h1>GIF Studio</h1>
+  <span class="sub">ffmpeg-powered · pixel-art aware · GIF / MP4 / WebM</span>
+</header>
+
+<main>
+  <!-- preview -->
+  <section class="panel preview-panel">
+    <div class="preview-stage" id="stage">
+      <img id="out" alt="" />
+      <video id="outVid" muted loop autoplay playsinline hidden></video>
+      <div class="empty-hint" id="emptyHint">Add a source to begin</div>
+      <div class="spinner" id="spinner" hidden></div>
+    </div>
+    <div class="info-row">
+      <span id="info" class="info">—</span>
+      <span class="info-actions">
+        <button class="ghost small" id="cropBtn" disabled>✂ Crop</button>
+        <span class="chipx" id="cropChip" hidden><span id="cropTxt"></span> <button id="cropReset" title="Remove crop">✕</button></span>
+        <label class="auto"><input type="checkbox" id="autoPreview" checked /> live preview</label>
+      </span>
+    </div>
+  </section>
+
+  <!-- controls -->
+  <section class="panel controls">
+    <div class="tabs">
+      <button class="tab active" data-src="video">Video</button>
+      <button class="tab" data-src="sequence">Images</button>
+      <button class="tab" data-src="screen">Screen</button>
+    </div>
+
+    <!-- source: video -->
+    <div class="src" id="src-video">
+      <div class="drop" id="dropVideo"><p>Drop a video or <label class="link">browse<input type="file" id="fileVideo" accept="video/*" hidden /></label></p></div>
+      <div class="trim" id="trimBox" hidden>
+        <div class="row"><span class="lbl">Trim in</span><input type="range" id="trimIn" min="0" max="100" step="0.01" value="0" /><span class="val" id="trimInV">0.0s</span></div>
+        <div class="row"><span class="lbl">Trim out</span><input type="range" id="trimOut" min="0" max="100" step="0.01" value="100" /><span class="val" id="trimOutV">0.0s</span></div>
+        <div class="row"><span class="lbl">Speed</span><input type="range" id="speed" min="0.25" max="4" step="0.05" value="1" /><span class="val" id="speedV">1.0×</span></div>
+      </div>
+    </div>
+
+    <!-- source: image sequence -->
+    <div class="src" id="src-sequence" hidden>
+      <div class="drop" id="dropSeq"><p>Drop images or <label class="link">browse<input type="file" id="fileSeq" accept="image/*" multiple hidden /></label></p>
+      <p class="muted">Any sizes — every frame is fitted to the first frame's size.</p></div>
+      <div id="seqTools" hidden>
+        <div class="row"><span class="lbl">Fit</span>
+          <div class="seg" id="seqFit"><button class="segbtn active" data-f="pad">Fit (pad)</button><button class="segbtn" data-f="crop">Fill (crop)</button><button class="segbtn" data-f="stretch">Stretch</button></div>
+          <input type="color" id="seqBg" value="#ffffff" title="Pad colour" />
+        </div>
+        <div class="row"><span class="lbl">All frames</span><input type="number" id="seqAllMs" min="20" step="10" value="100" /><span class="val" style="width:auto">ms</span><button class="ghost small" id="seqAllBtn">Apply to all</button><button class="ghost small" id="seqRev" title="Reverse order">⇅</button></div>
+        <p class="muted" style="margin:0">Drag frames to reorder. Each frame's time is rounded to the output FPS.</p>
+      </div>
+      <ul class="seqlist" id="seqlist"></ul>
+    </div>
+
+    <!-- source: screen -->
+    <div class="src" id="src-screen" hidden>
+      <p class="muted">Records a screen/window via the browser, then feeds the same pipeline. Use Safari.</p>
+      <div class="row">
+        <button id="recBtn" class="ghost">● Start recording</button>
+        <span class="val" id="recStatus"></span>
+      </div>
+    </div>
+
+    <hr />
+
+    <!-- captions -->
+    <div class="sect-head"><span>Captions</span><button class="ghost small" id="capAdd">＋ Add caption</button></div>
+    <div id="capList"></div>
+
+    <hr />
+
+    <!-- output -->
+    <div class="settings">
+      <div class="row"><span class="lbl">Format</span>
+        <div class="seg" id="format"><button class="segbtn active" data-v="gif">GIF</button><button class="segbtn" data-v="mp4">MP4</button><button class="segbtn" data-v="webm">WebM</button></div>
+      </div>
+      <p class="muted" id="fmtHint" style="margin:-4px 0 0"></p>
+      <div class="row">
+        <span class="lbl">Scale</span>
+        <div class="seg" id="scaleMode">
+          <button class="segbtn active" data-m="fit">Fit width</button>
+          <button class="segbtn" data-m="pixel">Pixel N×</button>
+        </div>
+      </div>
+      <div class="row" id="fitRow"><span class="lbl">Width</span><input type="range" id="fitWidth" min="64" max="1280" step="2" value="480" /><span class="val" id="fitWidthV">480px</span></div>
+      <div class="row" id="pixelRow" hidden><span class="lbl">Factor</span>
+        <div class="seg" id="pixelScale">
+          <button class="segbtn active" data-n="1">1×</button><button class="segbtn" data-n="2">2×</button><button class="segbtn" data-n="3">3×</button><button class="segbtn" data-n="4">4×</button>
+        </div>
+      </div>
+      <div class="row"><span class="lbl">FPS</span><select id="fps"></select></div>
+
+      <div id="gifOpts" class="settings">
+        <div class="row"><span class="lbl">Encoder</span>
+          <div class="seg" id="encoder"><button class="segbtn active" data-v="ffmpeg">ffmpeg</button><button class="segbtn" data-v="gifski" id="gifskiBtn">gifski (best quality)</button></div>
+        </div>
+        <div class="row" id="gsRow" hidden><span class="lbl">Quality</span><input type="range" id="gsQuality" min="30" max="100" step="1" value="90" /><span class="val" id="gsQualityV">90</span></div>
+        <div id="ffGif" class="settings">
+          <div class="row"><span class="lbl">Colors</span><input type="range" id="colors" min="2" max="256" step="1" value="128" /><span class="val" id="colorsV">128</span></div>
+          <div class="row"><span class="lbl">Dither</span><select id="ditherMode"><option value="none">Off (smallest, flat colours)</option><option value="bayer">Bayer (small, patterned)</option><option value="floyd_steinberg">Floyd-Steinberg (smoothest)</option><option value="sierra2_4a">Sierra (smooth, lighter)</option></select></div>
+          <div class="row toggles">
+            <label title="Palette per frame: better for video/gradients, bigger files"><input type="checkbox" id="perFrame" /> Per-frame palette</label>
+            <label title="Only re-encodes the parts of each frame that change — much smaller for UI demos and still backgrounds"><input type="checkbox" id="diffRect" checked /> Only changed areas (smaller)</label>
+          </div>
+        </div>
+        <div class="row" id="lossyRow"><span class="lbl">Lossy</span><input type="range" id="lossy" min="0" max="200" step="5" value="0" /><span class="val" id="lossyV">off</span></div>
+        <div class="row"><span class="lbl">Loop</span>
+          <div class="seg" id="loop">
+            <button class="segbtn active" data-l="forever">Forever</button><button class="segbtn" data-l="once">Once</button>
+          </div>
+        </div>
+        <p class="muted" id="toolHint"></p>
+      </div>
+      <div id="vidOpts" class="settings" hidden>
+        <div class="row"><span class="lbl">Quality</span><input type="range" id="crf" min="16" max="40" step="1" value="24" /><span class="val" id="crfV">24</span></div>
+        <p class="muted" style="margin:0">Lower = better quality, bigger file. MP4/WebM are usually 5–20× smaller than GIF and loop on websites and WhatsApp.</p>
+      </div>
+      <div class="row toggles"><label><input type="checkbox" id="boomerang" /> Boomerang (forward + back)</label></div>
+      <div class="row"><span class="lbl">Max size</span><input type="number" id="maxKb" placeholder="none" min="0" step="50" /><span class="val">KB</span></div>
+    </div>
+
+    <div class="export-row">
+      <input type="text" id="name" value="my-gif" />
+      <button id="export" disabled>Export GIF</button>
+    </div>
+    <p class="status" id="status"></p>
+  </section>
+</main>
+
+<!-- crop editor -->
+<div class="modal" id="cropModal" hidden>
+  <div class="modal-card">
+    <div class="modal-head"><b>Crop</b>
+      <div class="seg" id="cropAspect" style="flex:0 1 auto"><button class="segbtn active" data-a="free">Free</button><button class="segbtn" data-a="1">1:1</button><button class="segbtn" data-a="0.8">4:5</button><button class="segbtn" data-a="0.5625">9:16</button><button class="segbtn" data-a="1.7778">16:9</button><button class="segbtn" data-a="1.5">3:2</button></div>
+      <span class="val" id="cropDims" style="width:auto"></span>
+    </div>
+    <div class="crop-wrap"><canvas id="cropCv"></canvas></div>
+    <div class="modal-foot"><span class="muted">Drag to draw · drag inside to move · drag the corners to resize</span><span style="flex:1"></span>
+      <button class="ghost" id="cropFull">Full frame</button><button class="ghost" id="cropCancel">Cancel</button><button id="cropApply" class="primary">Apply crop</button></div>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
